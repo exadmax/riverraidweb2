@@ -1,18 +1,21 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../river_raid_game.dart';
+import 'bullet.dart';
+import 'effects.dart';
 
+/// Classic River Raid behaviour: fly over it to refuel gradually,
+/// shoot it (carefully!) for points and lose the fuel.
 class FuelDepot extends PositionComponent
     with HasGameRef<RiverRaidGame>, CollisionCallbacks {
-  final double gameSpeed;
-  static const double depotWidth = 60.0;
-  static const double depotHeight = 40.0;
-  
-  final Paint _paint = Paint()..color = Colors.orange;
-  final Paint _stripePaint = Paint()..color = Colors.black;
-  
+  final double gameSpeed; // kept for API compatibility; live speed is used
+  static const double depotWidth = 58.0;
+  static const double depotHeight = 42.0;
+  double _timer = 0;
+
   FuelDepot({required this.gameSpeed});
 
   @override
@@ -20,64 +23,84 @@ class FuelDepot extends PositionComponent
     await super.onLoad();
     size = Vector2(depotWidth, depotHeight);
     anchor = Anchor.center;
-    
-    // Add collision detection
     add(RectangleHitbox(size: Vector2(depotWidth, depotHeight)));
   }
 
   @override
   void update(double dt) {
     super.update(dt);
-    
-    // Move down
-    position.y += gameSpeed * dt;
-    
-    // Remove if off screen
-    if (position.y > gameRef.size.y + 100) {
-      removeFromParent();
-    }
+    _timer += dt;
+    position.y += gameRef.gameSpeed * dt;
+    if (position.y > gameRef.size.y + 100) removeFromParent();
   }
 
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    
-    // Draw fuel depot as rectangle with stripes
-    canvas.drawRect(
-      Rect.fromCenter(
-        center: Offset.zero,
-        width: depotWidth,
-        height: depotHeight,
+    final pulse = 0.5 + 0.5 * sin(_timer * 5);
+    // Glow so players spot fuel early.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+            center: Offset.zero,
+            width: depotWidth + 10 + pulse * 6,
+            height: depotHeight + 10 + pulse * 6),
+        const Radius.circular(10),
       ),
-      _paint,
+      Paint()..color = Colors.orange.withOpacity(0.18 + pulse * 0.12),
     );
-    
-    // Draw diagonal stripes
-    _stripePaint.strokeWidth = 2;
-    for (double i = -depotWidth; i < depotWidth; i += 10) {
-      canvas.drawLine(
-        Offset(i, -depotHeight / 2),
-        Offset(i + depotHeight, depotHeight / 2),
-        _stripePaint,
-      );
-    }
-    
-    // Draw "F" for fuel
-    final textPainter = TextPainter(
+    // Tank body with rounded ends, bands and a cap.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+            center: Offset.zero, width: depotWidth, height: depotHeight),
+        const Radius.circular(9),
+      ),
+      Paint()..color = const Color(0xFFEF6C00),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+            center: const Offset(0, -8), width: depotWidth - 8, height: 12),
+        const Radius.circular(6),
+      ),
+      Paint()..color = const Color(0xFFFFA726),
+    );
+    final band = Paint()..color = Colors.black87;
+    canvas.drawRect(
+        Rect.fromCenter(center: const Offset(-16, 0), width: 5, height: depotHeight),
+        band);
+    canvas.drawRect(
+        Rect.fromCenter(center: const Offset(16, 0), width: 5, height: depotHeight),
+        band);
+    final painter = TextPainter(
       text: const TextSpan(
-        text: 'F',
+        text: 'FUEL',
         style: TextStyle(
           color: Colors.white,
-          fontSize: 20,
+          fontSize: 15,
           fontWeight: FontWeight.bold,
+          shadows: [Shadow(color: Colors.black, blurRadius: 3)],
         ),
       ),
       textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
-    textPainter.paint(
-      canvas,
-      Offset(-textPainter.width / 2, -textPainter.height / 2),
-    );
+    )..layout();
+    painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2 + 4));
+  }
+
+  @override
+  void onCollisionStart(
+    Set<Vector2> intersectionPoints,
+    PositionComponent other,
+  ) {
+    super.onCollisionStart(intersectionPoints, other);
+    if (other is Bullet) {
+      other.removeFromParent();
+      gameRef.addScore(80);
+      gameRef.add(Explosion(color: Colors.deepOrange, count: 28)
+        ..position = position.clone());
+      gameRef.add(FloatingScore('+80')..position = position.clone());
+      removeFromParent();
+    }
   }
 }

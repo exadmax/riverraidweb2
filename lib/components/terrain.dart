@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
@@ -8,17 +9,17 @@ import 'bullet.dart';
 class Terrain extends PositionComponent
     with HasGameRef<RiverRaidGame>, CollisionCallbacks {
   final double width;
-  final double gameSpeed;
+  final double gameSpeed; // kept for API compatibility; live speed is used
   final bool isLeft;
-  
-  static const double terrainHeight = 100.0;
-  
-  late final Paint _paint;
-  
+  final int seed;
+
+  static const double terrainHeight = 72.0;
+
   Terrain({
     required this.width,
     required this.gameSpeed,
     required this.isLeft,
+    this.seed = 0,
   });
 
   @override
@@ -26,48 +27,55 @@ class Terrain extends PositionComponent
     await super.onLoad();
     size = Vector2(width, terrainHeight);
     anchor = Anchor.topLeft;
-    
-    // Different colors for variety
-    _paint = Paint()..color = const Color(0xFF2E7D32);
-    
-    // Add collision detection
-    add(RectangleHitbox(size: Vector2(width, height)));
+    add(RectangleHitbox(size: Vector2(width, terrainHeight)));
   }
 
   @override
   void update(double dt) {
     super.update(dt);
-    
-    // Move down
-    position.y += gameSpeed * dt;
-    
-    // Remove if off screen
-    if (position.y > gameRef.size.y + 100) {
-      removeFromParent();
-    }
+    position.y += gameRef.gameSpeed * dt;
+    if (position.y > gameRef.size.y + 100) removeFromParent();
   }
 
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    
-    // Draw terrain as rectangle
+    final rect = Rect.fromLTWH(0, 0, width, terrainHeight);
     canvas.drawRect(
-      Rect.fromLTWH(0, 0, width, terrainHeight),
-      _paint,
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+          end: isLeft ? Alignment.centerRight : Alignment.centerLeft,
+          colors: const [Color(0xFF1B5E20), Color(0xFF388E3C)],
+        ).createShader(rect),
     );
-    
-    // Add some texture with darker lines
-    final texturePaint = Paint()
-      ..color = const Color(0xFF1B5E20)
-      ..strokeWidth = 2;
-    
-    for (double y = 0; y < terrainHeight; y += 20) {
-      canvas.drawLine(
-        Offset(0, y),
-        Offset(width, y),
-        texturePaint,
-      );
+    // Sandy bank along the river edge.
+    final bankX = isLeft ? width - 9 : 0.0;
+    canvas.drawRect(Rect.fromLTWH(bankX, 0, 9, terrainHeight),
+        Paint()..color = const Color(0xFFD7B98A));
+    canvas.drawRect(
+        Rect.fromLTWH(isLeft ? width - 3 : 0, 0, 3, terrainHeight),
+        Paint()..color = Colors.white.withOpacity(0.35));
+
+    // Deterministic trees/rocks from the segment seed (stable, cheap).
+    final rng = Random(seed * 7919 + (isLeft ? 13 : 29));
+    final trunk = Paint()..color = const Color(0xFF5D4037);
+    final canopy = Paint()..color = const Color(0xFF2E7D32);
+    final canopyLight = Paint()..color = const Color(0xFF66BB6A);
+    final rock = Paint()..color = const Color(0xFF90A4AE);
+    final usable = max(10.0, width - 26);
+    for (var i = 0; i < 4; i++) {
+      final x = 8 + rng.nextDouble() * usable + (isLeft ? 0 : 14);
+      final y = 8 + rng.nextDouble() * (terrainHeight - 16);
+      if (rng.nextDouble() < 0.25) {
+        canvas.drawOval(
+            Rect.fromCenter(center: Offset(x, y), width: 14, height: 9), rock);
+      } else {
+        canvas.drawRect(Rect.fromLTWH(x - 1.5, y, 3, 7), trunk);
+        canvas.drawCircle(Offset(x, y - 4), 8, canopy);
+        canvas.drawCircle(Offset(x - 3, y - 8), 5, canopyLight);
+      }
     }
   }
 
@@ -77,10 +85,6 @@ class Terrain extends PositionComponent
     PositionComponent other,
   ) {
     super.onCollisionStart(intersectionPoints, other);
-    
-    if (other is Bullet) {
-      // Bullets don't destroy terrain
-      other.removeFromParent();
-    }
+    if (other is Bullet) other.removeFromParent();
   }
 }

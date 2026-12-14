@@ -95,11 +95,46 @@ class _GameScreenState extends State<GameScreen> {
                   ValueListenableBuilder<double>(
                     valueListenable: game.fuelNotifier,
                     builder: (context, fuel, child) {
+                      final low = fuel < 25;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            low
+                                ? 'Fuel: ${fuel.toStringAsFixed(0)}% LOW!'
+                                : 'Fuel: ${fuel.toStringAsFixed(0)}%',
+                            style: TextStyle(
+                              color: low ? Colors.redAccent : Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          SizedBox(
+                            width: 150,
+                            child: LinearProgressIndicator(
+                              value: (fuel / 100).clamp(0, 1),
+                              minHeight: 8,
+                              backgroundColor: Colors.white24,
+                              color: low
+                                  ? Colors.redAccent
+                                  : (fuel < 50
+                                      ? Colors.amber
+                                      : Colors.lightGreenAccent),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<int>(
+                    valueListenable: game.levelNotifier,
+                    builder: (context, level, child) {
                       return Text(
-                        'Fuel: ${fuel.toStringAsFixed(0)}%',
+                        'Level: $level',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 20,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       );
@@ -142,12 +177,60 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                       SizedBox(height: 16),
                       Text(
-                        'PRESS ENTER/SPACE OR TAP TO START',
+                        'PRESS ENTER/SPACE OR TAP TO START\nArrows/WASD move · Space fire · P pause\nDrag to steer on touch',
                         style: TextStyle(
                           color: Colors.white70,
                           fontSize: 18,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          Positioned(
+            top: 40,
+            right: 20,
+            child: ValueListenableBuilder<GamePhase>(
+              valueListenable: game.gamePhaseNotifier,
+              builder: (context, phase, child) {
+                if (phase != GamePhase.running && phase != GamePhase.paused) {
+                  return const SizedBox.shrink();
+                }
+                return IconButton(
+                  onPressed: game.togglePause,
+                  icon: Icon(
+                    phase == GamePhase.paused ? Icons.play_arrow : Icons.pause,
+                    color: Colors.white,
+                    size: 32,
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withOpacity(0.5),
+                  ),
+                );
+              },
+            ),
+          ),
+          ValueListenableBuilder<GamePhase>(
+            valueListenable: game.gamePhaseNotifier,
+            builder: (context, phase, child) {
+              if (phase != GamePhase.paused) return const SizedBox.shrink();
+              return Container(
+                color: Colors.black.withOpacity(0.6),
+                child: const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('PAUSED',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 44,
+                              fontWeight: FontWeight.bold)),
+                      SizedBox(height: 12),
+                      Text('Press P / Esc or tap to resume',
+                          style:
+                              TextStyle(color: Colors.white70, fontSize: 17)),
                     ],
                   ),
                 ),
