@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../river_raid_game.dart';
 import 'bullet.dart';
 import 'effects.dart';
+import 'pixel_sprites.dart';
 
 class Bridge extends PositionComponent
     with HasGameRef<RiverRaidGame>, CollisionCallbacks {
@@ -35,45 +36,53 @@ class Bridge extends PositionComponent
   @override
   void render(Canvas canvas) {
     super.render(canvas);
+    final flash = _flash > 0;
+    // Pixel steel deck: plank tiles with rivets, truss rails top/bottom.
     final deck = Paint()
-      ..color = _flash > 0 ? Colors.white : const Color(0xFF795548);
+      ..color = flash ? ArcadePalette.white : ArcadePalette.wood;
     canvas.drawRect(Rect.fromLTWH(0, 0, width, bridgeHeight), deck);
-    // Planks.
-    final plank = Paint()
-      ..color = const Color(0xFF4E342E)
-      ..strokeWidth = 2;
-    for (double x = 8; x < width; x += 18) {
-      canvas.drawLine(Offset(x, 2), Offset(x, bridgeHeight - 2), plank);
+    final plankLine = Paint()..color = ArcadePalette.woodDark;
+    for (double x = 0; x < width; x += 16) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, 3, bridgeHeight), plankLine);
+      canvas.drawRect(Rect.fromLTWH(x + 6, 6, 3, 3), plankLine);
+      canvas.drawRect(Rect.fromLTWH(x + 6, bridgeHeight - 9, 3, 3), plankLine);
     }
-    // Rails + posts.
-    final rail = Paint()
-      ..color = const Color(0xFF3E2723)
-      ..strokeWidth = 4;
-    canvas.drawLine(const Offset(0, 4), Offset(width, 4), rail);
-    canvas.drawLine(
-        Offset(0, bridgeHeight - 4), Offset(width, bridgeHeight - 4), rail);
-    // Hazard stripes in the middle + damage cracks as HP drops.
+    final steel = Paint()..color = ArcadePalette.steelDark;
+    canvas.drawRect(Rect.fromLTWH(0, 0, width, 5), steel);
+    canvas.drawRect(Rect.fromLTWH(0, bridgeHeight - 5, width, 5), steel);
+    final rivet = Paint()..color = ArcadePalette.silver;
+    for (double x = 6; x < width; x += 16) {
+      canvas.drawRect(Rect.fromLTWH(x, 1, 3, 3), rivet);
+      canvas.drawRect(Rect.fromLTWH(x, bridgeHeight - 4, 3, 3), rivet);
+    }
+    // Hazard pixels in the middle + stepped damage cracks as HP drops.
     for (var i = 0; i < 6; i++) {
       canvas.drawRect(
-        Rect.fromLTWH(width / 2 - 36 + i * 12, bridgeHeight / 2 - 4, 6, 8),
-        Paint()..color = i.isEven ? Colors.amber : Colors.black87,
+        Rect.fromLTWH(width / 2 - 36 + i * 12, bridgeHeight / 2 - 4, 7, 8),
+        Paint()..color = i.isEven ? ArcadePalette.yellow : ArcadePalette.ink,
       );
     }
     if (hitPoints < 3) {
-      final crack = Paint()
-        ..color = Colors.black54
-        ..strokeWidth = 1.5;
-      canvas.drawLine(Offset(width * 0.3, 2), Offset(width * 0.36, bridgeHeight - 2), crack);
-      if (hitPoints < 2) {
-        canvas.drawLine(Offset(width * 0.68, 2), Offset(width * 0.6, bridgeHeight - 2), crack);
+      final crack = Paint()..color = ArcadePalette.ink;
+      for (var i = 0; i < 5; i++) {
+        canvas.drawRect(
+            Rect.fromLTWH(width * 0.3 + i * 4, 3 + i * 5, 4, 4), crack);
+        if (hitPoints < 2) {
+          canvas.drawRect(
+              Rect.fromLTWH(width * 0.68 - i * 4, 3 + i * 5, 4, 4), crack);
+        }
       }
     }
-    // End towers.
+    // End towers with red pixel caps.
     for (final x in [0.0, width - 16]) {
       canvas.drawRect(Rect.fromLTWH(x, -6, 16, bridgeHeight + 12),
-          Paint()..color = const Color(0xFF616161));
-      canvas.drawRect(Rect.fromLTWH(x, -6, 16, 6),
-          Paint()..color = const Color(0xFFB71C1C));
+          Paint()..color = ArcadePalette.steel);
+      canvas.drawRect(
+          Rect.fromLTWH(x, -6, 16, 6), Paint()..color = ArcadePalette.red);
+      canvas.drawRect(
+          Rect.fromLTWH(x + 3, 8, 4, 4), Paint()..color = ArcadePalette.ink);
+      canvas.drawRect(
+          Rect.fromLTWH(x + 9, 18, 4, 4), Paint()..color = ArcadePalette.ink);
     }
   }
 
@@ -91,8 +100,8 @@ class Bridge extends PositionComponent
         gameRef.addScore(500);
         gameRef.add(Explosion(color: Colors.brown, count: 34)
           ..position = position + Vector2(width / 2, bridgeHeight / 2));
-        gameRef.add(FloatingScore('+500')
-          ..position = position + Vector2(width / 2, 0));
+        gameRef.add(
+            FloatingScore('+500')..position = position + Vector2(width / 2, 0));
         removeFromParent();
       }
     }

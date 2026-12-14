@@ -20,8 +20,8 @@ class GameBalance {
       max(0.85, 2.1 - (level - 1) * 0.18);
 
   /// Fuel burn per second; slightly higher at speed, capped for fairness.
-  static double fuelBurnPerSecond(double speed) =>
-      4.2 + ((speed - baseSpeed) / (maxSpeed - baseSpeed)).clamp(0, 1) * 1.6;
+  static double fuelBurnPerSecond(double speed) => min(5.8,
+      4.2 + ((speed - baseSpeed) / (maxSpeed - baseSpeed)).clamp(0, 1) * 1.6);
 
   /// Chance weights [ship, helicopter, jet] shifting toward faster enemies.
   static List<double> enemyWeightsForLevel(int level) {

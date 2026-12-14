@@ -9,6 +9,7 @@ import 'enemy.dart';
 import 'fuel_depot.dart';
 import 'terrain.dart';
 import 'bridge.dart';
+import 'pixel_sprites.dart';
 
 class Player extends PositionComponent
     with HasGameRef<RiverRaidGame>, CollisionCallbacks {
@@ -55,17 +56,19 @@ class Player extends PositionComponent
       position.y += dy * speed * dt;
     }
     _tilt += ((dx * 0.28) - _tilt) * min(1, dt * 10);
-    position.x = position.x.clamp(playerSize / 2, gameRef.size.x - playerSize / 2);
-    position.y = position.y.clamp(playerSize / 2, gameRef.size.y - playerSize / 2);
+    position.x =
+        position.x.clamp(playerSize / 2, gameRef.size.x - playerSize / 2);
+    position.y =
+        position.y.clamp(playerSize / 2, gameRef.size.y - playerSize / 2);
   }
 
   @override
   void render(Canvas canvas) {
     super.render(canvas);
     // Blink while invulnerable after a hit.
-    if (gameRef.isPlayerInvulnerable &&
-        (_flameTimer * 12).floor().isEven) {
-      canvas.saveLayer(null, Paint()..color = Colors.white.withOpacity(0.35));
+    if (gameRef.isPlayerInvulnerable && (_flameTimer * 12).floor().isEven) {
+      canvas.saveLayer(
+          null, Paint()..color = Colors.white.withValues(alpha: 0.35));
       _drawJet(canvas);
       canvas.restore();
       return;
@@ -75,67 +78,32 @@ class Player extends PositionComponent
 
   void _drawJet(Canvas canvas) {
     canvas.save();
-    canvas.rotate(_tilt);
-    const s = playerSize;
-    // Engine flame (flickers, longer when climbing).
-    final flame = 10 + sin(_flameTimer * 40) * 4 + (moveUp ? 8 : 0);
-    final flamePath = Path()
-      ..moveTo(-5, s * 0.42)
-      ..lineTo(0, s * 0.42 + flame)
-      ..lineTo(5, s * 0.42)
-      ..close();
-    canvas.drawPath(flamePath, Paint()..color = Colors.orangeAccent);
-    canvas.drawPath(
-      Path()
-        ..moveTo(-2.5, s * 0.42)
-        ..lineTo(0, s * 0.42 + flame * 0.6)
-        ..lineTo(2.5, s * 0.42)
-        ..close(),
-      Paint()..color = Colors.yellowAccent,
-    );
-    // Swept wings.
-    final wing = Paint()..color = const Color(0xFF2E7D32);
-    for (final sign in [-1, 1]) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(sign * 4, 0)
-          ..lineTo(sign * s * 0.52, s * 0.34)
-          ..lineTo(sign * s * 0.52, s * 0.46)
-          ..lineTo(sign * 5, s * 0.34)
-          ..close(),
-        wing,
-      );
-      canvas.drawCircle(
-          Offset(sign * s * 0.46, s * 0.36), 3, Paint()..color = Colors.redAccent);
+    // Stepped banking, like a sprite swapping frames instead of rotating
+    // smoothly: tilt snaps to fixed arcade angles.
+    final steppedTilt = (_tilt / 0.09).round() * 0.09;
+    canvas.rotate(steppedTilt);
+    // Pixel exhaust flames under the twin booms, flickering in 2 frames.
+    final flameOn = (_flameTimer * 18).floor().isEven;
+    final flamePaint = Paint()
+      ..color = flameOn ? ArcadePalette.orange : ArcadePalette.yellow;
+    for (final x in [-9.0, 9.0]) {
+      canvas.drawRect(
+          Rect.fromLTWH(x - 2, playerSize * 0.42, 4, flameOn ? 10 : 6),
+          flamePaint);
+      canvas.drawRect(
+          Rect.fromLTWH(x - 1, playerSize * 0.42, 2, flameOn ? 6 : 4),
+          Paint()..color = ArcadePalette.white);
     }
-    // Fuselage with shading stripe.
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, -s * 0.55)
-        ..quadraticBezierTo(s * 0.2, -s * 0.1, s * 0.16, s * 0.45)
-        ..lineTo(-s * 0.16, s * 0.45)
-        ..quadraticBezierTo(-s * 0.2, -s * 0.1, 0, -s * 0.55)
-        ..close(),
-      Paint()..color = const Color(0xFF43A047),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, -s * 0.55)
-        ..quadraticBezierTo(s * 0.08, 0, s * 0.05, s * 0.45)
-        ..lineTo(-s * 0.05, s * 0.45)
-        ..quadraticBezierTo(-s * 0.08, 0, 0, -s * 0.55)
-        ..close(),
-      Paint()..color = const Color(0xFF66BB6A),
-    );
-    // Cockpit canopy.
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, -s * 0.18), width: 11, height: 20),
-      Paint()..color = const Color(0xFF81D4FA),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(-2, -s * 0.24), width: 4, height: 9),
-      Paint()..color = Colors.white.withOpacity(0.75),
-    );
+    drawPixelMap(canvas, playerSprite, planePalette, width: playerSize * 1.25);
+    // Spinning propeller: alternating pixel blade frames at the nose.
+    final prop = Paint()..color = ArcadePalette.ink;
+    final blade = (_flameTimer * 24).floor().isEven;
+    if (blade) {
+      canvas.drawRect(Rect.fromLTWH(-16, -playerSize * 0.62, 32, 3), prop);
+    } else {
+      canvas.drawRect(Rect.fromLTWH(-10, -playerSize * 0.62, 20, 3),
+          Paint()..color = ArcadePalette.steel);
+    }
     canvas.restore();
   }
 

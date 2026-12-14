@@ -7,6 +7,7 @@ import '../game_balance.dart';
 import '../river_raid_game.dart';
 import 'bullet.dart';
 import 'effects.dart';
+import 'pixel_sprites.dart';
 
 enum EnemyType { ship, helicopter, jet }
 
@@ -69,106 +70,42 @@ class Enemy extends PositionComponent
     if (position.y > gameRef.size.y + 100) removeFromParent();
   }
 
-  Paint _body(Color c) =>
-      Paint()..color = _flash > 0 ? Colors.white : c;
-
   @override
   void render(Canvas canvas) {
     super.render(canvas);
     final s = enemySize;
     switch (type) {
       case EnemyType.ship:
-        // Wake.
-        canvas.drawPath(
-          Path()
-            ..moveTo(-s * 0.3, -s * 0.4)
-            ..lineTo(0, -s * 0.85)
-            ..lineTo(s * 0.3, -s * 0.4)
-            ..close(),
-          Paint()..color = Colors.white.withOpacity(0.25),
-        );
-        // Hull + deck + cabin + mast.
-        canvas.drawPath(
-          Path()
-            ..moveTo(0, s * 0.52)
-            ..lineTo(s * 0.42, s * 0.1)
-            ..lineTo(s * 0.34, -s * 0.45)
-            ..lineTo(-s * 0.34, -s * 0.45)
-            ..lineTo(-s * 0.42, s * 0.1)
-            ..close(),
-          _body(const Color(0xFFB71C1C)),
-        );
-        canvas.drawRect(
-            Rect.fromCenter(
-                center: Offset(0, -s * 0.05), width: s * 0.5, height: s * 0.55),
-            _body(const Color(0xFFEF5350)));
-        canvas.drawRect(
-            Rect.fromCenter(
-                center: Offset(0, -s * 0.18), width: s * 0.34, height: s * 0.26),
-            Paint()..color = const Color(0xFFFFECB3));
-        canvas.drawCircle(Offset(0, s * 0.22), 4,
-            Paint()..color = const Color(0xFF37474F));
+        // Pixel wake: stepped foam chevrons behind the stern.
+        final foam = Paint()..color = ArcadePalette.foam;
+        for (var i = 0; i < 3; i++) {
+          final y = -s * 0.55 - i * 7;
+          final w = 8.0 + i * 7;
+          canvas.drawRect(Rect.fromLTWH(-w, y, 6, 3), foam);
+          canvas.drawRect(Rect.fromLTWH(w - 6, y, 6, 3), foam);
+        }
+        drawPixelMap(canvas, shipSprite, planePalette,
+            width: s * 1.05, flash: _flash > 0);
         break;
       case EnemyType.helicopter:
-        // Tail + body + canopy.
-        canvas.drawRect(
-            Rect.fromCenter(
-                center: Offset(0, -s * 0.42), width: 7, height: s * 0.5),
-            _body(const Color(0xFFF57F17)));
-        canvas.drawOval(
-            Rect.fromCenter(center: Offset.zero, width: s * 0.72, height: s),
-            _body(const Color(0xFFFFA000)));
-        canvas.drawOval(
-            Rect.fromCenter(
-                center: Offset(0, s * 0.18), width: s * 0.44, height: s * 0.5),
-            Paint()..color = const Color(0xFF4FC3F7));
-        // Spinning main rotor (angle from timer) + tail rotor.
-        final rotor = Paint()
-          ..color = Colors.white.withOpacity(0.85)
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round;
-        final a = _timer * 28;
-        canvas.drawLine(Offset(cos(a) * -s * 0.62, sin(a) * -s * 0.18),
-            Offset(cos(a) * s * 0.62, sin(a) * s * 0.18), rotor);
-        canvas.drawCircle(Offset.zero, 4, Paint()..color = Colors.black54);
+        drawPixelMap(canvas, helicopterSprite, planePalette,
+            width: s * 1.15, flash: _flash > 0);
+        // Rotor as pixel blades alternating frames (no smooth spin).
+        final rotor = Paint()..color = ArcadePalette.ink;
+        final frame = (_timer * 20).floor() % 4;
+        final reach = [s * 0.72, s * 0.5, s * 0.3, s * 0.5][frame];
+        canvas.drawRect(Rect.fromLTWH(-reach, -s * 0.52, reach * 2, 3), rotor);
+        canvas.drawRect(Rect.fromLTWH(-2, -s * 0.56, 4, 4),
+            Paint()..color = ArcadePalette.red);
         break;
       case EnemyType.jet:
-        // Enemy jet pointing down (toward the player), swept wings.
-        final wing = _body(const Color(0xFF6A1B9A));
-        for (final sign in [-1, 1]) {
-          canvas.drawPath(
-            Path()
-              ..moveTo(sign * 3, -s * 0.05)
-              ..lineTo(sign * s * 0.55, -s * 0.38)
-              ..lineTo(sign * s * 0.55, -s * 0.22)
-              ..lineTo(sign * 4, s * 0.12)
-              ..close(),
-            wing,
-          );
+        // Pixel exhaust flicker above the tail.
+        if ((_timer * 18).floor().isEven) {
+          canvas.drawRect(Rect.fromLTWH(-2, -s * 0.72, 4, 8),
+              Paint()..color = ArcadePalette.orange);
         }
-        canvas.drawPath(
-          Path()
-            ..moveTo(0, s * 0.58)
-            ..quadraticBezierTo(s * 0.2, 0, s * 0.15, -s * 0.45)
-            ..lineTo(-s * 0.15, -s * 0.45)
-            ..quadraticBezierTo(-s * 0.2, 0, 0, s * 0.58)
-            ..close(),
-          _body(const Color(0xFF8E24AA)),
-        );
-        canvas.drawOval(
-            Rect.fromCenter(
-                center: Offset(0, s * 0.16), width: 10, height: 18),
-            Paint()..color = const Color(0xFFFFCC80));
-        // Exhaust flames.
-        final flicker = 6 + sin(_timer * 42) * 3;
-        canvas.drawPath(
-          Path()
-            ..moveTo(-4, -s * 0.45)
-            ..lineTo(0, -s * 0.45 - flicker)
-            ..lineTo(4, -s * 0.45)
-            ..close(),
-          Paint()..color = Colors.deepOrangeAccent,
-        );
+        drawPixelMap(canvas, enemyPlaneSprite, planePalette,
+            width: s * 1.3, flash: _flash > 0);
         break;
     }
   }
@@ -185,10 +122,9 @@ class Enemy extends PositionComponent
       _flash = 0.08;
       if (hitPoints <= 0) {
         gameRef.addScore(scoreValue);
-        gameRef.add(Explosion(color: _colorFor(type))
-          ..position = position.clone());
-        gameRef.add(FloatingScore('+$scoreValue')
-          ..position = position.clone());
+        gameRef.add(
+            Explosion(color: _colorFor(type))..position = position.clone());
+        gameRef.add(FloatingScore('+$scoreValue')..position = position.clone());
         removeFromParent();
       }
     }

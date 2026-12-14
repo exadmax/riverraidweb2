@@ -56,7 +56,7 @@ class RiverRaidGame extends FlameGame
   bool _dragging = false;
 
   @override
-  Color backgroundColor() => const Color(0xFF0D47A1);
+  Color backgroundColor() => const Color(0xFF0848A8);
 
   @override
   Future<void> onLoad() async {

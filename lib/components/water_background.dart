@@ -1,42 +1,38 @@
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../river_raid_game.dart';
+import 'pixel_sprites.dart';
 
-/// Animated river: vertical gradient plus drifting wave strokes whose speed
-/// follows the current game speed, giving a real sense of forward motion.
+/// 1942-style river: flat arcade blue with scrolling pixel wave dashes and
+/// sparkle dither, moving at the live game speed.
 class WaterBackground extends PositionComponent with HasGameRef<RiverRaidGame> {
   double _offset = 0;
 
   @override
   void update(double dt) {
     super.update(dt);
-    _offset = (_offset + gameRef.gameSpeed * dt) % 64;
+    _offset = (_offset + gameRef.gameSpeed * dt) % 48;
   }
 
   @override
   void render(Canvas canvas) {
-    final rect = Rect.fromLTWH(0, 0, gameRef.size.x, gameRef.size.y);
     canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1E88E5)],
-        ).createShader(rect),
+      Rect.fromLTWH(0, 0, gameRef.size.x, gameRef.size.y),
+      Paint()..color = ArcadePalette.water,
     );
-    final wave = Paint()
-      ..color = Colors.white.withOpacity(0.13)
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-    for (double y = -64 + _offset; y < gameRef.size.y + 64; y += 64) {
-      for (double x = 24; x < gameRef.size.x; x += 92) {
-        final sway = ((x + y) % 3) * 6;
-        final path = Path()
-          ..moveTo(x + sway, y)
-          ..quadraticBezierTo(x + 14 + sway, y - 7, x + 28 + sway, y)
-          ..quadraticBezierTo(x + 42 + sway, y + 7, x + 56 + sway, y);
-        canvas.drawPath(path, wave);
+    // Darker pixel bands for depth, scrolling with the river.
+    final band = Paint()..color = ArcadePalette.waterDark;
+    for (double y = -48 + _offset; y < gameRef.size.y + 48; y += 48) {
+      canvas.drawRect(Rect.fromLTWH(0, y, gameRef.size.x, 10), band);
+    }
+    // Wave dashes: short hard-edged pixel strokes, offset per row.
+    final wave = Paint()..color = ArcadePalette.waterLight;
+    final foam = Paint()..color = ArcadePalette.foam;
+    var row = 0;
+    for (double y = -48 + _offset; y < gameRef.size.y + 48; y += 24, row++) {
+      for (double x = (row.isEven ? 18 : 54); x < gameRef.size.x; x += 72) {
+        canvas.drawRect(Rect.fromLTWH(x, y, 16, 3), wave);
+        canvas.drawRect(Rect.fromLTWH(x + 4, y + 5, 8, 3), foam);
       }
     }
   }

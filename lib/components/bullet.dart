@@ -3,6 +3,7 @@ import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../river_raid_game.dart';
+import 'pixel_sprites.dart';
 
 class Bullet extends PositionComponent
     with HasGameRef<RiverRaidGame>, CollisionCallbacks {
@@ -28,22 +29,13 @@ class Bullet extends PositionComponent
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    // Glow halo + bright tracer core.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: 10, height: 22),
-        const Radius.circular(5),
-      ),
-      Paint()..color = Colors.amber.withOpacity(0.28),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: Offset.zero, width: bulletWidth, height: bulletHeight),
-        const Radius.circular(2),
-      ),
-      Paint()..color = Colors.yellowAccent,
-    );
-    canvas.drawCircle(const Offset(0, -6), 2.2, Paint()..color = Colors.white);
+    // Arcade tracer: white-hot pixel core, yellow body, orange tail.
+    canvas.drawRect(Rect.fromLTWH(-2, -9, 4, 6),
+        Paint()..color = ArcadePalette.white);
+    canvas.drawRect(Rect.fromLTWH(-2, -3, 4, 8),
+        Paint()..color = ArcadePalette.yellow);
+    canvas.drawRect(Rect.fromLTWH(-1, 5, 2, 5),
+        Paint()..color = ArcadePalette.orange);
   }
+
 }

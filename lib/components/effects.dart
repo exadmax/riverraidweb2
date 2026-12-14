@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
+import 'pixel_sprites.dart';
 
 /// Lightweight particle explosion (no assets, capped particle count).
 class Explosion extends PositionComponent {
@@ -35,11 +36,25 @@ class Explosion extends PositionComponent {
   @override
   void render(Canvas canvas) {
     final fade = (1 - _age / _life).clamp(0.0, 1.0);
-    final paint = Paint()..color = color.withOpacity(fade);
-    final core = Paint()..color = Colors.white.withOpacity(fade * 0.9);
-    canvas.drawCircle(Offset.zero, 16 * (1 - fade) + 6, core);
-    for (final p in _particles) {
-      canvas.drawCircle(p.offset, p.radius * fade + 0.5, paint);
+    // Pixel explosion: hard squares in fire colors, stepped sizes.
+    final colors = [
+      ArcadePalette.white,
+      ArcadePalette.yellow,
+      ArcadePalette.orange,
+      ArcadePalette.red,
+    ];
+    final coreSize = (10 + 22 * (1 - fade)).roundToDouble();
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset.zero, width: coreSize, height: coreSize),
+      Paint()..color = colors[(_age * 18).floor() % colors.length],
+    );
+    for (var i = 0; i < _particles.length; i++) {
+      final p = _particles[i];
+      final size = ((p.radius * fade) + 1).roundToDouble() * 2;
+      canvas.drawRect(
+        Rect.fromCenter(center: p.offset, width: size, height: size),
+        Paint()..color = colors[i % colors.length].withValues(alpha: fade),
+      );
     }
   }
 }
@@ -72,8 +87,9 @@ class FloatingScore extends PositionComponent {
       text: TextSpan(
         text: text,
         style: TextStyle(
-          color: Colors.amberAccent.withOpacity(fade),
+          color: ArcadePalette.yellow.withValues(alpha: fade),
           fontSize: 16,
+          fontFamily: 'monospace',
           fontWeight: FontWeight.bold,
           shadows: const [Shadow(color: Colors.black, blurRadius: 3)],
         ),
