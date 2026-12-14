@@ -33,11 +33,59 @@
 <body>
   <div id="loading">Loading River Raid...</div>
   <script>
-    window.addEventListener('flutter-first-frame', function () {
-      var loading = document.getElementById('loading');
-      if (loading) loading.remove();
-    });
+    (function () {
+      var started = false;
+      function showProblem(message) {
+        var loading = document.getElementById('loading');
+        if (!loading || started) return;
+        loading.innerHTML = '';
+        var box = document.createElement('div');
+        box.style.textAlign = 'center';
+        box.style.padding = '24px';
+        box.style.fontSize = '18px';
+        var text = document.createElement('p');
+        text.textContent = message;
+        var button = document.createElement('button');
+        button.textContent = 'Limpar cache e recarregar';
+        button.style.fontSize = '18px';
+        button.style.padding = '10px 18px';
+        button.onclick = function () {
+          var jobs = [];
+          if ('serviceWorker' in navigator) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }));
+          }
+          if (window.caches) {
+            jobs.push(caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            }));
+          }
+          Promise.all(jobs).catch(function () {}).then(function () {
+            location.replace(location.pathname + '?v=' + Date.now());
+          });
+        };
+        box.appendChild(text);
+        box.appendChild(button);
+        loading.appendChild(box);
+      }
+      window.addEventListener('flutter-first-frame', function () {
+        started = true;
+        var loading = document.getElementById('loading');
+        if (loading) loading.remove();
+      });
+      window.addEventListener('error', function (event) {
+        showProblem('Erro ao carregar o jogo: ' + (event.message || 'falha desconhecida'));
+      });
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason && event.reason.message ? event.reason.message : event.reason;
+        showProblem('Erro ao carregar o jogo: ' + reason);
+      });
+      setTimeout(function () {
+        showProblem('O jogo demorou demais para carregar. Pode ser cache antigo do navegador.');
+      }, 25000);
+    })();
   </script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="flutter_bootstrap.js?v=1942-2" async></script>
 </body>
 </html>
